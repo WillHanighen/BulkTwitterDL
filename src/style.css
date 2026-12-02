@@ -18,7 +18,6 @@
   button { @apply cursor-pointer disabled:cursor-not-allowed; }
   h2 { @apply text-[17px] font-extrabold tracking-tight; }
   svg { width: 17px; height: 17px; }
-  dialog input { @apply w-full rounded-lg border border-line bg-paper px-3 py-2.5 text-sm focus:outline-violet; }
 }
 
 @layer components {
@@ -34,7 +33,6 @@
   .input-shell { @apply overflow-hidden rounded-[12px] border border-line bg-paper focus-within:border-violet; }
   textarea { @apply block min-h-32 w-full resize-y p-3.5 font-mono text-xs leading-6 outline-none placeholder:text-muted/75; }
   .empty { min-height: 179px; }
-  .field-label { @apply mb-1.5 block text-sm font-bold; }
   .note { @apply mt-3 text-xs leading-relaxed text-muted; }
   .queue-row { @apply flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border border-line px-3 py-2; }
 }

@@ -1,6 +1,5 @@
 import './style.css'
 import layers from 'lucide-static/icons/layers.svg?raw'
-import settingsIcon from 'lucide-static/icons/settings.svg?raw'
 import play from 'lucide-static/icons/play.svg?raw'
 import download from 'lucide-static/icons/download.svg?raw'
 import link from 'lucide-static/icons/link.svg?raw'
@@ -11,7 +10,7 @@ import archive from 'lucide-static/icons/archive.svg?raw'
 import inbox from 'lucide-static/icons/inbox.svg?raw'
 import info from 'lucide-static/icons/info.svg?raw'
 
-const icons = { layers, settings: settingsIcon, play, download, link, clipboard, search, film, archive, inbox, info }
+const icons = { layers, play, download, link, clipboard, search, film, archive, inbox, info }
 for (const element of document.querySelectorAll('[data-icon]')) {
   element.innerHTML = icons[element.dataset.icon]
   element.setAttribute('aria-hidden', 'true')
@@ -22,10 +21,6 @@ const links = byId('links')
 const queue = byId('queue')
 const find = byId('find')
 const zip = byId('zip')
-const settings = byId('settings')
-const defaultResolver = import.meta.env.VITE_RESOLVER_URL || (import.meta.env.DEV ? location.origin : '')
-let resolver = localStorage.getItem('clipstack-resolver') ?? defaultResolver
-let accessKey = ''
 let files = []
 let batch = null
 const zipLimit = 256 * 1024 * 1024
@@ -53,32 +48,38 @@ function updateCount() {
   byId('link-count').textContent = `${count} ${count === 1 ? 'link' : 'links'}`
 }
 
-function openSettings() {
-  byId('resolver').value = resolver
-  byId('resolver-key').value = accessKey
-  showNote('settings-note')
-  settings.showModal()
-}
-
-function context() {
-  return { resolver: resolver.replace(/\/$/, ''), headers: accessKey ? { 'X-Resolver-Key': accessKey } : {} }
-}
-
-async function request(path, config, timeout = 40_000) {
-  let response
+function isMp4(value) {
   try {
-    response = await fetch(`${config.resolver}/api/${path}`, {
-      headers: config.headers,
-      signal: AbortSignal.timeout(timeout),
-    })
+    const url = new URL(value)
+    return url.origin === 'https://video.twimg.com' && !url.username && !url.password && url.pathname.endsWith('.mp4')
   } catch {
-    throw new Error('Could not reach the resolver. Check its URL and allowed origin.')
+    return false
   }
-  if (!response.ok) {
-    const body = await response.json().catch(() => null)
-    throw new Error(body?.error ?? `Resolver returned HTTP ${response.status}.`)
+}
+
+async function lookup(id) {
+  try {
+    const response = await fetch(`https://api.fxtwitter.com/2/status/${id}`, {
+      credentials: 'omit',
+      signal: AbortSignal.timeout(12_000),
+    })
+    if (response.status === 404 || response.status === 401 || response.status === 403) return { error: 'Post unavailable.' }
+    if (response.status === 429) return { error: 'FxTwitter rate limit reached. Try again later.' }
+    if (!response.ok) return { error: 'FxTwitter lookup failed. Try again later.' }
+    const { status: post } = await response.json()
+    if (!post) return { error: 'Post unavailable.' }
+    if (post.possibly_sensitive) return { error: 'X marked this post as sensitive.' }
+    const videos = (post.media?.videos ?? []).flatMap(video => {
+      const best = (video.formats ?? [])
+        .filter(format => format.container === 'mp4' && isMp4(format.url))
+        .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0]
+      const url = best?.url ?? video.url
+      return isMp4(url) ? [url] : []
+    })
+    return videos.length ? { videos } : { error: 'No downloadable video attached.' }
+  } catch {
+    return { error: 'Could not read this post from FxTwitter. Try again later.' }
   }
-  return response
 }
 
 function save(blob, filename) {
@@ -93,10 +94,19 @@ function save(blob, filename) {
 }
 
 async function getVideo(file) {
-  const response = await request(`media?url=${encodeURIComponent(file.url)}`, file.config, 185_000)
+  let response
+  try {
+    response = await fetch(file.url, { credentials: 'omit', signal: AbortSignal.timeout(185_000) })
+  } catch {
+    throw new Error('Could not download this video from X.')
+  }
+  if (!response.ok) {
+    await response.body?.cancel()
+    throw new Error(`X could not serve this video (HTTP ${response.status}).`)
+  }
   if (!response.headers.get('content-type')?.startsWith('video/mp4')) {
     await response.body?.cancel()
-    throw new Error('The resolver returned a file that is not an MP4.')
+    throw new Error('X did not return an MP4 for this video.')
   }
   return response
 }
@@ -151,27 +161,6 @@ byId('paste').addEventListener('click', async () => {
   links.focus()
 })
 
-byId('settings-open').addEventListener('click', openSettings)
-byId('setup-open').addEventListener('click', openSettings)
-byId('settings-close').addEventListener('click', () => settings.close())
-byId('settings-form').addEventListener('submit', event => {
-  event.preventDefault()
-  const value = byId('resolver').value.trim()
-  if (value) {
-    const url = new URL(value)
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
-    if ((url.protocol !== 'https:' && !(local && url.protocol === 'http:')) || url.username || url.password || url.search || url.hash) {
-      showNote('settings-note', 'Enter an HTTPS resolver URL or a local HTTP URL.')
-      return
-    }
-  }
-  resolver = value || defaultResolver
-  localStorage.setItem('clipstack-resolver', resolver)
-  accessKey = byId('resolver-key').value
-  showNote('form-note')
-  settings.close()
-})
-
 byId('links-form').addEventListener('submit', async event => {
   event.preventDefault()
   const tokens = linkTokens()
@@ -182,13 +171,6 @@ byId('links-form').addEventListener('submit', async event => {
     links.focus()
     return
   }
-  if (!resolver) {
-    showNote('form-note', 'Set your resolver URL before looking up posts.')
-    openSettings()
-    return
-  }
-
-  const config = context()
   const ignored = []
   if (tokens.length > valid.length) ignored.push(`${tokens.length - valid.length} invalid`)
   if (valid.length > ids.length) ignored.push(`${valid.length - ids.length} duplicate`)
@@ -199,22 +181,25 @@ byId('links-form').addEventListener('submit', async event => {
   showNote('download-note')
 
   try {
-    const response = await request(`videos?ids=${ids.join(',')}`, config)
-    const { results } = await response.json()
-    const byPost = new Map(results.map(result => [result.id, result]))
     files = []
     queue.replaceChildren()
     byId('empty').hidden = true
-    for (const id of ids) {
-      const result = byPost.get(id)
-      if (!result?.videos?.length) {
-        renderRow(id, result?.error ?? 'Post unavailable.')
-        continue
-      }
-      for (const [index, url] of result.videos.entries()) {
-        const file = { url, config, name: `x-${id}${index ? `-${index + 1}` : ''}.mp4` }
-        files.push(file)
-        renderRow(id, result.videos.length === 1 ? 'MP4 video' : `MP4 video ${index + 1}`, file)
+    const count = byId('queue-count')
+    for (let offset = 0; offset < ids.length; offset += 5) {
+      const group = ids.slice(offset, offset + 5)
+      count.textContent = `Looking up ${offset + 1}–${offset + group.length} of ${ids.length} posts…`
+      const results = await Promise.all(group.map(lookup))
+      for (const [position, id] of group.entries()) {
+        const result = results[position]
+        if (result.error) {
+          renderRow(id, result.error)
+          continue
+        }
+        for (const [index, url] of result.videos.entries()) {
+          const file = { url, name: `x-${id}${index ? `-${index + 1}` : ''}.mp4` }
+          files.push(file)
+          renderRow(id, result.videos.length === 1 ? 'MP4 video' : `MP4 video ${index + 1}`, file)
+        }
       }
     }
     byId('queue-count').textContent = `${files.length} ${files.length === 1 ? 'video' : 'videos'} ready`
@@ -263,7 +248,7 @@ zip.addEventListener('click', async () => {
         failures++
       }
     }
-    if (added) save(await archive.generateAsync({ type: 'blob', streamFiles: true }), 'clipstack-videos.zip')
+    if (added) save(await archive.generateAsync({ type: 'blob', streamFiles: true }), 'BulkTwitterDL-videos.zip')
     const messages = [added ? `ZIP sent to browser with ${added} ${added === 1 ? 'video' : 'videos'}.` : 'No ZIP was created.']
     if (failures) messages.push(`${failures} failed to download.`)
     if (limitReached) messages.push('The batch reached the 256 MB ZIP limit. Save the remaining videos individually.')
