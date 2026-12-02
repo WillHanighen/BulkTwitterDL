@@ -68,7 +68,6 @@ async function lookup(id) {
     if (!response.ok) return { error: 'FxTwitter lookup failed. Try again later.' }
     const { status: post } = await response.json()
     if (!post) return { error: 'Post unavailable.' }
-    if (post.possibly_sensitive) return { error: 'X marked this post as sensitive.' }
     const videos = (post.media?.videos ?? []).flatMap(video => {
       const best = (video.formats ?? [])
         .filter(format => format.container === 'mp4' && isMp4(format.url))
