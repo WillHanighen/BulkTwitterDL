@@ -96,7 +96,13 @@ function save(blob, filename) {
 async function getVideo(file) {
   let response
   try {
-    response = await fetch(file.url, { credentials: 'omit', signal: AbortSignal.timeout(185_000) })
+    response = await fetch(file.url, {
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+      headers: { Range: 'bytes=0-' },
+      signal: AbortSignal.timeout(185_000),
+    })
   } catch {
     throw new Error('Could not download this video from X.')
   }
@@ -138,7 +144,14 @@ function renderRow(id, detail, file) {
         save(await (await getVideo(file)).blob(), file.name)
         status.textContent = 'Download sent to browser'
       } catch (error) {
-        status.textContent = error.message
+        status.textContent = `${error.message} `
+        const direct = document.createElement('a')
+        direct.href = file.url
+        direct.target = '_blank'
+        direct.rel = 'noopener noreferrer'
+        direct.className = 'font-bold text-violet underline'
+        direct.textContent = 'Open MP4 on X'
+        status.append(direct)
       } finally {
         button.disabled = false
       }
