@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f8f7f4">
+    <title>Clipstack — Bulk X video downloader</title>
+  </head>
+  <body>
+    <header class="border-b border-line bg-paper">
+      <div class="shell flex h-[70px] items-center justify-between">
+        <a class="flex items-center gap-2.5 text-[20px] font-extrabold tracking-tight" href="./">
+          <span class="grid size-9 place-items-center rounded-[10px] bg-ink text-white" data-icon="layers"></span>
+          Clipstack<span class="-ml-2.5 text-accent">.</span>
+        </a>
+        <button id="settings-open" class="secondary" type="button"><span data-icon="settings"></span> Settings</button>
+      </div>
+    </header>
+
+    <main class="shell">
+      <section class="hero relative overflow-hidden rounded-[25px] bg-lavender px-7 py-10 sm:px-12 sm:py-12">
+        <div class="relative z-10 max-w-[610px]">
+          <p class="mb-4 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[.17em] uppercase"><span class="size-2 rounded-full bg-accent"></span> X / Twitter video downloader</p>
+          <h1 class="text-[clamp(2.65rem,6.3vw,5.1rem)] leading-[.98] font-extrabold tracking-[-.075em]">Save videos<br><span class="text-violet">in bulk.</span></h1>
+          <p class="mt-5 max-w-[370px] text-[15px] leading-relaxed text-muted">Paste a batch of public X links and save the videos individually or in one ZIP.</p>
+        </div>
+        <div class="hero-art" aria-hidden="true">
+          <div class="orbit orbit-outer"></div><div class="orbit orbit-inner"></div>
+          <div class="film film-back"></div><div class="film film-middle"></div>
+          <div class="film film-front">
+            <div class="film-holes"></div>
+            <div class="film-screen"><span data-icon="play"></span></div>
+            <div class="film-holes"></div>
+          </div>
+          <div class="hero-download" data-icon="download"></div>
+        </div>
+      </section>
+
+      <div class="workspace mt-6 grid items-start gap-5 lg:grid-cols-[1.12fr_1fr]">
+        <section class="card">
+          <div class="mb-5 flex items-start gap-3">
+            <span class="section-icon bg-lavender text-violet" data-icon="link"></span>
+            <div><h2>Add post links</h2><p class="section-help">Paste up to 100 links, one per line.</p></div>
+          </div>
+          <form id="links-form">
+            <div class="input-shell">
+              <label class="sr-only" for="links">X or Twitter post links</label>
+              <textarea id="links" rows="5" spellcheck="false" placeholder="https://x.com/username/status/123456789&#10;https://twitter.com/username/status/987654321"></textarea>
+              <div class="flex items-center justify-between border-t border-line px-3 py-2">
+                <span id="link-count" class="font-mono text-[11px] text-muted">0 links</span>
+                <button id="paste" type="button" class="quiet"><span data-icon="clipboard"></span> Paste</button>
+              </div>
+            </div>
+            <p id="form-note" role="status" class="note" hidden></p>
+            <button id="find" class="primary mt-4 w-full justify-center" type="submit"><span data-icon="search"></span><span>Find videos</span></button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div class="flex items-start gap-3">
+              <span class="section-icon bg-[#ffede5] text-[#a13e23]" data-icon="film"></span>
+              <div><h2>Download queue</h2><p id="queue-count" class="section-help" aria-live="polite">0 videos ready</p></div>
+            </div>
+            <button id="zip" class="secondary" type="button" disabled><span data-icon="archive"></span><span>Download ZIP</span></button>
+          </div>
+          <div id="empty" class="empty grid place-items-center rounded-[13px] border border-dashed border-line bg-paper text-center">
+            <div><span class="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-white text-muted" data-icon="inbox"></span>
+              <p class="text-sm font-bold">Your queue is empty</p><p class="mt-1 text-[13px] text-muted">Video results will appear here.</p></div>
+          </div>
+          <div id="queue" class="grid gap-2"></div>
+          <p id="download-note" role="status" class="note" hidden></p>
+        </section>
+      </div>
+    </main>
+
+    <footer class="shell mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-line py-5 text-xs text-muted">
+      <span class="inline-flex items-center gap-2"><span data-icon="info"></span> Download videos you have permission to save.</span>
+      <button type="button" id="setup-open" class="quiet"><span data-icon="settings"></span> Resolver setup</button>
+    </footer>
+
+    <dialog id="settings" class="card m-auto w-[min(30rem,calc(100%-2rem))] backdrop:bg-ink/40">
+      <form id="settings-form">
+        <h2>Resolver settings</h2>
+        <p class="section-help mb-5">Connect the service that looks up X videos.</p>
+        <label class="field-label" for="resolver">Resolver URL</label>
+        <input id="resolver" type="url" placeholder="https://resolver.example.com">
+        <label class="field-label mt-4" for="resolver-key">Resolver access key <span class="font-normal text-muted">(optional)</span></label>
+        <input id="resolver-key" type="password" autocomplete="off">
+        <p class="mt-3 text-xs text-muted">The access key stays in this tab. Keep your X API token on the server.</p>
+        <p id="settings-note" role="status" class="note" hidden></p>
+        <div class="mt-5 flex justify-end gap-2">
+          <button class="secondary" type="button" id="settings-close">Cancel</button>
+          <button class="primary" type="submit">Save settings</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
